@@ -69,6 +69,7 @@ public class MorphoLibJConfig extends TrackMateConfigurator
 		this.simplifyContour = addSimplifyContour();
 		this.smoothingScale = addSmoothContour( units );
 
+		addIcon( new ImageIcon( MorphoLibJConfig.class.getResource( "/images/TrackMateMorphoLibJ-logo-64px.png" ) ).getImage() );
 		addIcon( new ImageIcon( MorphoLibJConfig.class.getResource( "/images/TrackMateMorphoLibJ-logo-100px.png" ) ).getImage() );
 		addIcon( new ImageIcon( MorphoLibJConfig.class.getResource( "/images/TrackMateMorphoLibJ-logo.png" ) ).getImage() );
 	}
