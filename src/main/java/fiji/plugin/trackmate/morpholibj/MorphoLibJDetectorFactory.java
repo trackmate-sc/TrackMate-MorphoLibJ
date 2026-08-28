@@ -25,24 +25,12 @@ import static fiji.plugin.trackmate.detection.DetectorKeys.DEFAULT_TARGET_CHANNE
 import static fiji.plugin.trackmate.detection.DetectorKeys.KEY_TARGET_CHANNEL;
 import static fiji.plugin.trackmate.detection.ThresholdDetectorFactory.KEY_SIMPLIFY_CONTOURS;
 import static fiji.plugin.trackmate.detection.ThresholdDetectorFactory.KEY_SMOOTHING_SCALE;
-import static fiji.plugin.trackmate.io.IOUtils.readBooleanAttribute;
-import static fiji.plugin.trackmate.io.IOUtils.readDoubleAttribute;
-import static fiji.plugin.trackmate.io.IOUtils.readIntegerAttribute;
-import static fiji.plugin.trackmate.io.IOUtils.writeAttribute;
-import static fiji.plugin.trackmate.io.IOUtils.writeTargetChannel;
-import static fiji.plugin.trackmate.util.TMUtils.checkMapKeys;
-import static fiji.plugin.trackmate.util.TMUtils.checkOptionalParameter;
-import static fiji.plugin.trackmate.util.TMUtils.checkParameter;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import javax.swing.ImageIcon;
 
-import org.jdom2.Element;
 import org.scijava.plugin.Plugin;
 
 import fiji.plugin.trackmate.Model;
@@ -118,22 +106,11 @@ public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T 
 			+ "</html>";
 
 	/*
-	 * FIELDS
-	 */
-
-	/** The image to operate on. Multiple frames, single channel. */
-	protected ImgPlus< T > img;
-
-	protected Map< String, Object > settings;
-
-	protected String errorMessage;
-
-	/*
 	 * METHODS
 	 */
 
 	@Override
-	public SpotDetector< T > getDetector( final Interval interval, final int frame )
+	public SpotDetector< T > getDetector( final ImgPlus< T > img, final Map< String, Object > settings, final Interval interval, final int frame )
 	{
 		final int channel = ( Integer ) settings.get( KEY_TARGET_CHANNEL ) - 1;
 		final ImgPlus< T > input = TMUtils.hyperSlice( img, channel, frame );
@@ -158,57 +135,6 @@ public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T 
 		return detector;
 	}
 
-	@Override
-	public boolean setTarget( final ImgPlus< T > img, final Map< String, Object > settings )
-	{
-		this.img = img;
-		this.settings = settings;
-		return checkSettings( settings );
-	}
-
-	@Override
-	public String getErrorMessage()
-	{
-		return errorMessage;
-	}
-
-	@Override
-	public boolean marshall( final Map< String, Object > settings, final Element element )
-	{
-		final StringBuilder errorHolder = new StringBuilder();
-		boolean ok = writeTargetChannel( settings, element, errorHolder );
-		ok = ok && writeAttribute( settings, element, KEY_TOLERANCE, Double.class, errorHolder );
-		ok = ok && writeAttribute( settings, element, KEY_CONNECTIVITY, Integer.class, errorHolder );
-		ok = ok && writeAttribute( settings, element, KEY_REMOVE_LARGEST_OBJECT, Boolean.class, errorHolder );
-		ok = ok && writeAttribute( settings, element, KEY_SIMPLIFY_CONTOURS, Boolean.class, errorHolder );
-		ok = ok && writeAttribute( settings, element, KEY_SMOOTHING_SCALE, Double.class, errorHolder );
-
-		if ( !ok )
-			errorMessage = errorHolder.toString();
-
-		return ok;
-	}
-
-	@Override
-	public boolean unmarshall( final Element element, final Map< String, Object > settings )
-	{
-		settings.clear();
-		final StringBuilder errorHolder = new StringBuilder();
-		boolean ok = true;
-		ok = ok && readIntegerAttribute( element, settings, KEY_TARGET_CHANNEL, errorHolder );
-		ok = ok && readDoubleAttribute( element, settings, KEY_TOLERANCE, errorHolder );
-		ok = ok && readIntegerAttribute( element, settings, KEY_CONNECTIVITY, errorHolder );
-		ok = ok && readBooleanAttribute( element, settings, KEY_REMOVE_LARGEST_OBJECT, errorHolder );
-		ok = ok && readBooleanAttribute( element, settings, KEY_SIMPLIFY_CONTOURS, errorHolder );
-		ok = ok && readDoubleAttribute( element, settings, KEY_SMOOTHING_SCALE, errorHolder );
-
-		if ( !ok )
-		{
-			errorMessage = errorHolder.toString();
-			return false;
-		}
-		return checkSettings( settings );
-	}
 
 	@Override
 	public ConfigurationPanel getDetectorConfigurationPanel( final Settings settings, final Model model )
@@ -227,30 +153,6 @@ public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T 
 		settings.put( KEY_SIMPLIFY_CONTOURS, Boolean.FALSE );
 		settings.put( KEY_SMOOTHING_SCALE, -1. );
 		return settings;
-	}
-
-	@Override
-	public boolean checkSettings( final Map< String, Object > settings )
-	{
-		boolean ok = true;
-		final StringBuilder errorHolder = new StringBuilder();
-		ok = ok & checkParameter( settings, KEY_TARGET_CHANNEL, Integer.class, errorHolder );
-		ok = ok & checkParameter( settings, KEY_TOLERANCE, Double.class, errorHolder );
-		ok = ok & checkParameter( settings, KEY_CONNECTIVITY, Integer.class, errorHolder );
-		ok = ok & checkOptionalParameter( settings, KEY_REMOVE_LARGEST_OBJECT, Boolean.class, errorHolder );
-		ok = ok & checkParameter( settings, KEY_SIMPLIFY_CONTOURS, Boolean.class, errorHolder );
-		ok = ok & checkOptionalParameter( settings, KEY_SMOOTHING_SCALE, Double.class, errorHolder );
-		final List< String > mandatoryKeys = new ArrayList<>();
-		mandatoryKeys.add( KEY_TARGET_CHANNEL );
-		mandatoryKeys.add( KEY_TOLERANCE );
-		mandatoryKeys.add( KEY_CONNECTIVITY );
-		mandatoryKeys.add( KEY_SIMPLIFY_CONTOURS );
-		final List< String > optionalKeys = Arrays.asList( KEY_SMOOTHING_SCALE, KEY_REMOVE_LARGEST_OBJECT );
-		ok = ok & checkMapKeys( settings, mandatoryKeys, optionalKeys, errorHolder );
-		if ( !ok )
-			errorMessage = errorHolder.toString();
-
-		return ok;
 	}
 
 	@Override
