@@ -21,31 +21,23 @@
  */
 package fiji.plugin.trackmate.morpholibj;
 
-import static fiji.plugin.trackmate.detection.DetectorKeys.DEFAULT_TARGET_CHANNEL;
-import static fiji.plugin.trackmate.detection.DetectorKeys.KEY_TARGET_CHANNEL;
-import static fiji.plugin.trackmate.detection.ThresholdDetectorFactory.KEY_SIMPLIFY_CONTOURS;
-import static fiji.plugin.trackmate.detection.ThresholdDetectorFactory.KEY_SMOOTHING_SCALE;
-
-import java.util.HashMap;
 import java.util.Map;
 
-import javax.swing.ImageIcon;
-
 import org.scijava.plugin.Plugin;
+import org.scijava.ui.config.visitors.Maps;
 
-import fiji.plugin.trackmate.Model;
-import fiji.plugin.trackmate.Settings;
 import fiji.plugin.trackmate.detection.SpotDetector;
+import fiji.plugin.trackmate.detection.SpotDetectorConfigFactory;
 import fiji.plugin.trackmate.detection.SpotDetectorFactory;
-import fiji.plugin.trackmate.gui.components.ConfigurationPanel;
 import fiji.plugin.trackmate.util.TMUtils;
+import ij.ImagePlus;
 import net.imagej.ImgPlus;
 import net.imglib2.Interval;
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
 
 @Plugin( type = SpotDetectorFactory.class )
-public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T > > implements SpotDetectorFactory< T >
+public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T > > implements SpotDetectorConfigFactory< T, MorphoLibJConfig >, SpotDetectorFactory< T >
 {
 
 	/*
@@ -67,7 +59,7 @@ public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T 
 	 */
 	public static final String KEY_CONNECTIVITY = "CONNECTIVITY";
 
-	public static final Integer DEFAULT_CONNECTIVITY = Connectivity.DIAGONAL.getConnectivity();
+	public static final Connectivity DEFAULT_CONNECTIVITY = Connectivity.DIAGONAL;
 
 	/**
 	 * The key to the parameter that determines whether the largest object found
@@ -110,73 +102,32 @@ public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T 
 	 */
 
 	@Override
+	public MorphoLibJConfig createConfig( final ImagePlus imp )
+	{
+		if ( imp == null )
+			return new MorphoLibJConfig( 3, "pixel" );
+
+		final int nChannels = imp.getNChannels();
+		final String units = imp.getCalibration().getUnit();
+		return new MorphoLibJConfig( nChannels, units );
+	}
+
+	@Override
 	public SpotDetector< T > getDetector( final ImgPlus< T > img, final Map< String, Object > settings, final Interval interval, final int frame )
 	{
-		final int channel = ( Integer ) settings.get( KEY_TARGET_CHANNEL ) - 1;
+		final MorphoLibJConfig config = createConfig( img );
+		Maps.fromMap( settings, config );
+
+		final int channel = config.targetChannel().getValue() - 1;
 		final ImgPlus< T > input = TMUtils.hyperSlice( img, channel, frame );
 
-		final double tolerance = ( double ) settings.get( KEY_TOLERANCE );
-		final int conn = ( Integer ) settings.get( KEY_CONNECTIVITY );
-		final boolean remogeLargestObject = ( boolean ) settings.get( KEY_REMOVE_LARGEST_OBJECT );
-		final boolean simplify = ( boolean ) settings.get( KEY_SIMPLIFY_CONTOURS );
-		final Object smoothingObj = settings.get( KEY_SMOOTHING_SCALE );
-		final double smoothingScale = ( smoothingObj == null )
-				? -1.
-				: ( ( Number ) smoothingObj ).doubleValue();
-
-		final MorphoLibJDetector< T > detector = new MorphoLibJDetector<>(
-				input,
-				interval,
-				tolerance,
-				Connectivity.valueFor( conn ),
-				remogeLargestObject,
-				simplify,
-				smoothingScale );
-		return detector;
-	}
-
-
-	@Override
-	public ConfigurationPanel getDetectorConfigurationPanel( final Settings settings, final Model model )
-	{
-		return new MorphoLibJDetectorConfigurationPanel( settings, model );
-	}
-
-	@Override
-	public Map< String, Object > getDefaultSettings()
-	{
-		final Map< String, Object > settings = new HashMap<>();
-		settings.put( KEY_TARGET_CHANNEL, DEFAULT_TARGET_CHANNEL );
-		settings.put( KEY_TOLERANCE, DEFAULT_TOLERANCE );
-		settings.put( KEY_CONNECTIVITY, DEFAULT_CONNECTIVITY );
-		settings.put( KEY_REMOVE_LARGEST_OBJECT, DEFAULT_REMOVE_LARGEST_OBJECT );
-		settings.put( KEY_SIMPLIFY_CONTOURS, Boolean.FALSE );
-		settings.put( KEY_SMOOTHING_SCALE, -1. );
-		return settings;
-	}
-
-	@Override
-	public String getInfoText()
-	{
-		return INFO_TEXT;
-	}
-
-	@Override
-	public ImageIcon getIcon()
-	{
-		return null;
+		return new MorphoLibJDetector<>( input, interval, config );
 	}
 
 	@Override
 	public String getKey()
 	{
 		return DETECTOR_KEY;
-	}
-
-	@Override
-	public String getName()
-	{
-		return NAME;
 	}
 
 	@Override
@@ -189,11 +140,5 @@ public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T 
 	public boolean has3Dsegmentation()
 	{
 		return true;
-	}
-
-	@Override
-	public MorphoLibJDetectorFactory< T > copy()
-	{
-		return new MorphoLibJDetectorFactory<>();
 	}
 }

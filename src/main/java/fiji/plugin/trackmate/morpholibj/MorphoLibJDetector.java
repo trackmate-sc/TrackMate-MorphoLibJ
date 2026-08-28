@@ -47,45 +47,26 @@ public class MorphoLibJDetector< T extends RealType< T > & NativeType< T > > imp
 {
 	private final static String BASE_ERROR_MESSAGE = "MorphoLibJDetector: ";
 
+	private final ImgPlus< T > img;
+
 	protected final Interval interval;
 
-	protected List< Spot > spots = new ArrayList<>();
+	private final MorphoLibJConfig config;
 
-	protected String baseErrorMessage;
+	protected List< Spot > spots = new ArrayList<>();
 
 	protected String errorMessage;
 
 	protected long processingTime;
 
-	private final ImgPlus< T > img;
-
-	private final double tolerance;
-
-	private final Connectivity connectivity;
-
-	private final boolean simplify;
-
-	private final double smoothingScale;
-
-	private final boolean removeLargestObject;
-
 	public MorphoLibJDetector(
 			final ImgPlus< T > img,
 			final Interval interval,
-			final double tolerance,
-			final Connectivity connectivity,
-			final boolean removeLargestObject,
-			final boolean simplify,
-			final double smoothingScale )
+			final MorphoLibJConfig config )
 	{
 		this.img = img;
-		this.tolerance = tolerance;
-		this.connectivity = connectivity;
-		this.removeLargestObject = removeLargestObject;
-		this.smoothingScale = smoothingScale;
+		this.config = config;
 		this.interval = DetectionUtils.squeeze( interval );
-		this.simplify = simplify;
-		this.baseErrorMessage = BASE_ERROR_MESSAGE;
 	}
 
 	@Override
@@ -93,7 +74,7 @@ public class MorphoLibJDetector< T extends RealType< T > & NativeType< T > > imp
 	{
 		if ( null == img )
 		{
-			errorMessage = baseErrorMessage + "Image is null.";
+			errorMessage = BASE_ERROR_MESSAGE + "Image is null.";
 			return false;
 		}
 		return true;
@@ -112,19 +93,23 @@ public class MorphoLibJDetector< T extends RealType< T > & NativeType< T > > imp
 		final ImagePlus tmp = ImageJFunctions.wrap( img, "tmpwrapped" );
 		final ImagePlus tp = new Duplicator().run( tmp );
 
-		final int conn = connectivity.getConnectivity();
+		final int conn = config.connectivity().getValue().getConnectivity();
+		final double tolerance = config.tolerance().getValue();
+
 		final ImageStack regionalMinima = MinimaAndMaxima3D.extendedMinima( tp.getImageStack(), tolerance, conn );
 		final ImageStack imposedMinima = MinimaAndMaxima3D.imposeMinima( tp.getImageStack(), regionalMinima, conn );
 		final ImageStack labeledMinima = BinaryImages.componentsLabeling( regionalMinima, conn, 32 );
 		final ImageStack resultStack = Watershed.computeWatershed( imposedMinima, labeledMinima, conn, dams );
 
-		if ( removeLargestObject )
+		if ( config.removeLargeObject().getValue() )
 			LabelImages.removeLargestLabel( resultStack );
 
 		final ImagePlus resultImage = new ImagePlus( "watershed", resultStack );
 		final Img< T > labelImage = ImageJFunctions.wrap( resultImage );
 		final double[] calibration = TMUtils.getSpatialCalibration( img );
 
+		final boolean simplify = config.simplifyContour().getValue();
+		final double smoothingScale = config.smoothingScale().getValue();
 		final LabelImageDetector< T > lbldetector = new LabelImageDetector<>(
 				labelImage,
 				interval,
@@ -133,7 +118,7 @@ public class MorphoLibJDetector< T extends RealType< T > & NativeType< T > > imp
 				smoothingScale );
 		if ( !lbldetector.checkInput() || !lbldetector.process() )
 		{
-			errorMessage = baseErrorMessage + lbldetector.getErrorMessage();
+			errorMessage = BASE_ERROR_MESSAGE + lbldetector.getErrorMessage();
 			return false;
 		}
 		spots = lbldetector.getResult();
