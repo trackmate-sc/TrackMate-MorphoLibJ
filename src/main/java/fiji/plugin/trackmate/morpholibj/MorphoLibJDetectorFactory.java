@@ -2,7 +2,7 @@
  * #%L
  * TrackMate: your buddy for everyday tracking.
  * %%
- * Copyright (C) 2021 - 2023 TrackMate developers.
+ * Copyright (C) 2021 - 2025 TrackMate developers.
  * %%
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as
@@ -39,11 +39,6 @@ import net.imglib2.type.numeric.RealType;
 @Plugin( type = SpotDetectorFactory.class )
 public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T > > implements SpotDetectorConfigFactory< T, MorphoLibJConfig >, SpotDetectorFactory< T >
 {
-
-	/*
-	 * CONSTANTS
-	 */
-
 	/**
 	 * The key to the parameter that stores the tolerance value to use in
 	 * morphological segmentation. Accepted values are doubles.
@@ -91,10 +86,6 @@ public class MorphoLibJDetectorFactory< T extends RealType< T > & NativeType< T 
 			+ "also cite the MorphoLibJ paper: <a href=\"https://doi.org/10.1093/bioinformatics/btw413\">Legland, D.; Arganda-Carreras, I. & Andrey, P. (2016), "
 			+ "'MorphoLibJ: integrated library and plugins for mathematical morphology with ImageJ', "
 			+ "Bioinformatics (Oxford Univ Press) 32(22): 3532-3534.</a> "
-			+ "<p>"
-			+ "Documentation for this module "
-			+ "<a href=\"https://imagej.net/plugins/trackmate/trackmate-morpholibj\">on the ImageJ Wiki</a>."
-			+ "<p>"
 			+ "</html>";
 
 	/*
