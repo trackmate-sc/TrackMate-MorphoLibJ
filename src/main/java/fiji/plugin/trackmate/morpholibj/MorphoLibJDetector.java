@@ -8,12 +8,12 @@
  * it under the terms of the GNU General Public License as
  * published by the Free Software Foundation, either version 3 of the
  * License, or (at your option) any later version.
- * 
+ *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public
  * License along with this program.  If not, see
  * <http://www.gnu.org/licenses/gpl-3.0.html>.
@@ -33,6 +33,7 @@ import ij.ImagePlus;
 import ij.ImageStack;
 import ij.plugin.Duplicator;
 import inra.ijpb.binary.BinaryImages;
+import inra.ijpb.label.LabelImages;
 import inra.ijpb.morphology.MinimaAndMaxima3D;
 import inra.ijpb.watershed.Watershed;
 import net.imagej.ImgPlus;
@@ -46,37 +47,26 @@ public class MorphoLibJDetector< T extends RealType< T > & NativeType< T > > imp
 {
 	private final static String BASE_ERROR_MESSAGE = "MorphoLibJDetector: ";
 
+	private final ImgPlus< T > img;
+
 	protected final Interval interval;
 
-	protected List< Spot > spots = new ArrayList<>();
+	private final MorphoLibJConfig config;
 
-	protected String baseErrorMessage;
+	protected List< Spot > spots = new ArrayList<>();
 
 	protected String errorMessage;
 
 	protected long processingTime;
 
-	private final ImgPlus< T > img;
-
-	private final double tolerance;
-
-	private final Connectivity connectivity;
-
-	private final boolean simplify;
-
 	public MorphoLibJDetector(
 			final ImgPlus< T > img,
 			final Interval interval,
-			final double tolerance,
-			final Connectivity connectivity,
-			final boolean simplify )
+			final MorphoLibJConfig config )
 	{
 		this.img = img;
-		this.tolerance = tolerance;
-		this.connectivity = connectivity;
+		this.config = config;
 		this.interval = DetectionUtils.squeeze( interval );
-		this.simplify = simplify;
-		this.baseErrorMessage = BASE_ERROR_MESSAGE;
 	}
 
 	@Override
@@ -84,7 +74,7 @@ public class MorphoLibJDetector< T extends RealType< T > & NativeType< T > > imp
 	{
 		if ( null == img )
 		{
-			errorMessage = baseErrorMessage + "Image is null.";
+			errorMessage = BASE_ERROR_MESSAGE + "Image is null.";
 			return false;
 		}
 		return true;
@@ -103,20 +93,32 @@ public class MorphoLibJDetector< T extends RealType< T > & NativeType< T > > imp
 		final ImagePlus tmp = ImageJFunctions.wrap( img, "tmpwrapped" );
 		final ImagePlus tp = new Duplicator().run( tmp );
 
-		final int conn = connectivity.getConnectivity();
+		final int conn = config.connectivity().getValue().getConnectivity();
+		final double tolerance = config.tolerance().getValue();
+
 		final ImageStack regionalMinima = MinimaAndMaxima3D.extendedMinima( tp.getImageStack(), tolerance, conn );
 		final ImageStack imposedMinima = MinimaAndMaxima3D.imposeMinima( tp.getImageStack(), regionalMinima, conn );
 		final ImageStack labeledMinima = BinaryImages.componentsLabeling( regionalMinima, conn, 32 );
 		final ImageStack resultStack = Watershed.computeWatershed( imposedMinima, labeledMinima, conn, dams );
 
+		if ( config.removeLargeObject().getValue() )
+			LabelImages.removeLargestLabel( resultStack );
+
 		final ImagePlus resultImage = new ImagePlus( "watershed", resultStack );
 		final Img< T > labelImage = ImageJFunctions.wrap( resultImage );
 		final double[] calibration = TMUtils.getSpatialCalibration( img );
 
-		final LabelImageDetector< T > lbldetector = new LabelImageDetector<>( labelImage, interval, calibration, simplify );
+		final boolean simplify = config.simplifyContour().getValue();
+		final double smoothingScale = config.smoothingScale().getValue();
+		final LabelImageDetector< T > lbldetector = new LabelImageDetector<>(
+				labelImage,
+				interval,
+				calibration,
+				simplify,
+				smoothingScale );
 		if ( !lbldetector.checkInput() || !lbldetector.process() )
 		{
-			errorMessage = baseErrorMessage + lbldetector.getErrorMessage();
+			errorMessage = BASE_ERROR_MESSAGE + lbldetector.getErrorMessage();
 			return false;
 		}
 		spots = lbldetector.getResult();
